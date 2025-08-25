@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lamumu Sliding Puzzle</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #0c0f20;
+      color: white;
+      margin: 0;
+      padding: 10px;
+    }
+    h1 {
+      margin: 10px 0;
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+    }
+    p {
+      font-size: clamp(1rem, 3vw, 1.2rem);
+    }
+    #puzzle {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 2px;
+      margin: 20px auto;
+      width: min(90vw, 450px);
+      height: min(90vw, 450px);
+      border: 3px solid #444;
+      box-sizing: border-box;
+      touch-action: none;
+    }
+    .piece {
+      width: 100%;
+      height: 100%;
+      background-size: 300% 300%;
+      cursor: pointer;
+      border: 1px solid #222;
+      box-sizing: border-box;
+      transition: transform 0.2s;
+    }
+    .piece:active {
+      transform: scale(0.95);
+    }
+    .empty {
+      background: #0c0f20;
+      cursor: default;
+    }
+    #controls {
+      margin-top: 15px;
+    }
+    button {
+      background: #00ff99;
+      border: none;
+      padding: 10px 20px;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #0c0f20;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #00cc77;
+    }
+    #message {
+      margin-top: 15px;
+      font-size: 1.1em;
+      font-weight: bold;
+      color: #00ff99;
+    }
+  </style>
+</head>
+<body>
+  <h1>🐮 Lamumu Sliding Puzzle</h1>
+  <p>Slide the pieces to help Lamumu find the treasure!</p>
+  <div id="puzzle"></div>
+  
+  <div id="controls">
+    <button id="shuffleBtn">🔄 Shuffle / Restart</button>
+  </div>
+  
+  <div id="message"></div>
+
+  <script>
+    const puzzle = document.getElementById("puzzle");
+    const message = document.getElementById("message");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+    const size = 3;
+    let emptyIndex = size * size - 1;
+    let positions = [];
+
+    function createPuzzle() {
+      positions = [];
+      puzzle.innerHTML = "";
+      for (let row = 0; row < size; row++) {
+        for (let col = 0; col < size; col++) {
+          let index = row * size + col;
+          let piece = document.createElement("div");
+          piece.classList.add("piece");
+          if (index !== emptyIndex) {
+            piece.style.backgroundImage = "url('images/lamumu.jpg')";
+            piece.style.backgroundPosition = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
+          } else {
+            piece.classList.add("empty");
+          }
+          piece.dataset.index = index;
+          puzzle.appendChild(piece);
+          positions.push(index);
+        }
+      }
+      shufflePuzzle();
+    }
+
+    function shufflePuzzle() {
+      for (let i = positions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [positions[i], positions[j]] = [positions[j], positions[i]];
+      }
+      renderPuzzle();
+      message.textContent = "";
+    }
+
+    function renderPuzzle() {
+      const pieces = Array.from(puzzle.children);
+      positions.forEach((pos, i) => {
+        let row = Math.floor(pos / size);
+        let col = pos % size;
+        let piece = pieces[i];
+        if (pos === emptyIndex) {
+          piece.className = "piece empty";
+          piece.style.backgroundImage = "";
+        } else {
+          piece.className = "piece";
+          piece.style.backgroundImage = "url('images/lamumu.jpg')";
+          piece.style.backgroundPosition = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
+        }
+      });
+    }
+
+    function getEmptyPos() {
+      return positions.indexOf(emptyIndex);
+    }
+
+    function isNeighbor(i, j) {
+      const rowI = Math.floor(i / size), colI = i % size;
+      const rowJ = Math.floor(j / size), colJ = j % size;
+      return (Math.abs(rowI - rowJ) + Math.abs(colI - colJ)) === 1;
+    }
+
+    function movePiece(index) {
+      const emptyPos = getEmptyPos();
+      if (isNeighbor(index, emptyPos)) {
+        [positions[index], positions[emptyPos]] = [positions[emptyPos], positions[index]];
+        renderPuzzle();
+        checkWin();
+      }
+    }
+
+    // ✅ Click to move
+    puzzle.addEventListener("click", e => {
+      const index = Array.from(puzzle.children).indexOf(e.target);
+      movePiece(index);
+    });
+
+    // ✅ Swipe gesture for mobile
+    let startX, startY, startIndex;
+    puzzle.addEventListener("touchstart", e => {
+      const piece = e.target;
+      startIndex = Array.from(puzzle.children).indexOf(piece);
+      if (startIndex === -1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+    });
+
+    puzzle.addEventListener("touchend", e => {
+      if (startIndex === -1) return;
+      let dx = e.changedTouches[0].clientX - startX;
+      let dy = e.changedTouches[0].clientY - startY;
+
+      if (Math.abs(dx) > 30 || Math.abs(dy) > 30) {
+        const emptyPos = getEmptyPos();
+        const row = Math.floor(startIndex / size);
+        const col = startIndex % size;
+        const emptyRow = Math.floor(emptyPos / size);
+        const emptyCol = emptyPos % size;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          if (dx > 0 && col + 1 === emptyCol && row === emptyRow) movePiece(startIndex);
+          else if (dx < 0 && col - 1 === emptyCol && row === emptyRow) movePiece(startIndex);
+        } else {
+          if (dy > 0 && row + 1 === emptyRow && col === emptyCol) movePiece(startIndex);
+          else if (dy < 0 && row - 1 === emptyRow && col === emptyCol) movePiece(startIndex);
+        }
+      }
+      startIndex = -1;
+    });
+
+    function checkWin() {
+      if (positions.every((val, i) => val === i)) {
+        message.textContent = "🎉 Puzzle solved! Lamumu found the treasure!";
+      }
+    }
+
+    shuffleBtn.addEventListener("click", shufflePuzzle);
+
+    createPuzzle();
+  </script>
+</body>
+</html>
+ 
